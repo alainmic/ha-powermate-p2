@@ -30,9 +30,11 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up PowerMate P2 cover entities from a config entry."""
-    client: PowerMateClient = hass.data[DOMAIN][entry.entry_id]
+    entry_data = hass.data[DOMAIN][entry.entry_id]
+    client: PowerMateClient = entry_data["client"]
+    gateway_device_ids: dict[str, str] = entry_data["gateway_device_ids"]
     entities = [
-        PowerMateShadeCover(client, shade)
+        PowerMateShadeCover(client, shade, gateway_device_ids.get(shade.uid))
         for shade in client.shades.values()
     ]
     async_add_entities(entities)
@@ -50,10 +52,16 @@ class PowerMateShadeCover(CoverEntity, RestoreEntity):
     )
     _attr_assumed_state = True
 
-    def __init__(self, client: PowerMateClient, shade: PowerMateShade) -> None:
+    def __init__(
+        self,
+        client: PowerMateClient,
+        shade: PowerMateShade,
+        gateway_device_id: str | None = None,
+    ) -> None:
         """Initialize the shade cover entity."""
         self._client = client
         self._shade = shade
+        self._gateway_device_id = gateway_device_id
         self._attr_name = shade.name
         self._attr_unique_id = f"powermate_p2_{shade.device_id}"
         self._attr_is_closed: bool | None = False
@@ -67,7 +75,7 @@ class PowerMateShadeCover(CoverEntity, RestoreEntity):
             name=self._shade.name,
             manufacturer=self._shade.company or "A-OK Motor",
             model="PowerMate P2 RF Motorized Shade",
-            via_device=(DOMAIN, self._shade.uid),
+            via_device_id=self._gateway_device_id,
         )
 
     @property

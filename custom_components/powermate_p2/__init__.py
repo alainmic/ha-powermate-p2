@@ -48,8 +48,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ) from err
 
     dev_reg = dr.async_get(hass)
+    gateway_device_ids: dict[str, str] = {}
     for gw in client.gateways.values():
-        dev_reg.async_get_or_create(
+        gw_dev = dev_reg.async_get_or_create(
             config_entry_id=entry.entry_id,
             identifiers={(DOMAIN, gw.uid)},
             manufacturer="Orvibo / PowerMate",
@@ -57,8 +58,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             model="Allone Pro (RF/IR Bridge)",
             serial_number=gw.uid,
         )
+        gateway_device_ids[gw.uid] = gw_dev.id
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = client
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
+        "client": client,
+        "gateway_device_ids": gateway_device_ids,
+    }
 
     async def _async_close_on_stop(_event: Event) -> None:
         await client.async_close()
@@ -79,8 +84,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry, PLATFORMS
     )
     if unload_ok:
-        client: PowerMateClient | None = hass.data[DOMAIN].pop(
-            entry.entry_id, None
+        entry_data = hass.data[DOMAIN].pop(entry.entry_id, None)
+        client: PowerMateClient | None = (
+            entry_data.get("client")
+            if isinstance(entry_data, dict)
+            else entry_data
         )
         if client is not None:
             await client.async_close()

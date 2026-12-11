@@ -28,7 +28,10 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry with sensitive fields redacted."""
-    client: PowerMateClient = hass.data[DOMAIN][entry.entry_id]
+    entry_data = hass.data[DOMAIN][entry.entry_id]
+    client: PowerMateClient = (
+        entry_data["client"] if isinstance(entry_data, dict) else entry_data
+    )
 
     data = {
         "entry": dict(entry.data),
